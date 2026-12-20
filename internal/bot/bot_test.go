@@ -1,7 +1,9 @@
 package bot
 
 import (
+	"slices"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/kusshi94/chatops/internal/command"
 )
@@ -28,11 +30,29 @@ func TestAllowlist(t *testing.T) {
 	}
 }
 
-func TestTruncate(t *testing.T) {
-	if got := truncate("あいうえお", 5); got != "あいうえお" {
-		t.Errorf("got %q", got)
+func TestSplit(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		max  int
+		want []string
+	}{
+		{"fits", "あい\nう", 5, []string{"あい\nう"}},
+		{"split at lines", "あいう\nえお\nかきくけ", 6, []string{"あいう\nえお", "かきくけ"}},
+		{"long line", "あいうえおか\nき", 4, []string{"あいうえ", "おか\nき"}},
+		{"empty", "", 4, []string{"（空）"}},
 	}
-	if got := truncate("あいうえお", 3); got != "あい…" {
-		t.Errorf("got %q", got)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := split(tt.in, tt.max)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+			for _, c := range got {
+				if n := utf8.RuneCountInString(c); n > tt.max {
+					t.Errorf("chunk %q has %d runes", c, n)
+				}
+			}
+		})
 	}
 }

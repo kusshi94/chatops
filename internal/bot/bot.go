@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/disgoorg/disgo"
 	"github.com/disgoorg/disgo/bot"
@@ -18,8 +18,9 @@ import (
 	"github.com/kusshi94/chatops/internal/command"
 )
 
-// discordMaxContent は Discord のメッセージの本文の上限（文字数）。
-const discordMaxContent = 2000
+// discordMaxContent は 1 通の本文の長さ（rune 数）。Discord の上限は 2000 文字だが、
+// 絵文字などで Discord の数え方と rune 数がずれても超えないように余裕を持たせる。
+const discordMaxContent = 1900
 
 // commandTimeout は 1 回のコマンドの処理にかける時間の上限。deferred の返事は 15 分まで編集できる。
 const commandTimeout = 2 * time.Minute
@@ -110,9 +111,20 @@ func handle(c command.Command, logger *slog.Logger) handler.CommandHandler {
 			log.ErrorContext(ctx, "command failed", slog.Any("err", err))
 			reply = command.Reply{Content: "エラーが起きました。ログを確認してください。"}
 		}
-		content := truncate(reply.Content, discordMaxContent)
-		if _, err := e.UpdateInteractionResponse(discord.MessageUpdate{Content: &content}); err != nil {
+		// 1 通に収まらない分は、続きのメッセージ（followup）で送る
+		noMentions := &discord.AllowedMentions{}
+		chunks := split(reply.Content, discordMaxContent)
+		if _, err := e.UpdateInteractionResponse(discord.MessageUpdate{Content: &chunks[0], AllowedMentions: noMentions}); err != nil {
 			return fmt.Errorf("update response: %w", err)
+		}
+		var flags discord.MessageFlags
+		if c.Ephemeral {
+			flags = discord.MessageFlagEphemeral
+		}
+		for _, chunk := range chunks[1:] {
+			if _, err := e.CreateFollowupMessage(discord.MessageCreate{Content: chunk, AllowedMentions: noMentions, Flags: flags}); err != nil {
+				return fmt.Errorf("create followup: %w", err)
+			}
 		}
 		return nil
 	}
@@ -133,12 +145,38 @@ func invocation(e interface {
 	return inv
 }
 
-func truncate(s string, max int) string {
-	if utf8.RuneCountInString(s) <= max {
-		return s
+// split は s を max 文字以下に分ける。なるべく行の切れ目で分け、1 行が max を超えるときだけ行の途中で切る。
+func split(s string, max int) []string {
+	var chunks []string
+	var cur []rune
+	flush := func() {
+		if len(cur) > 0 {
+			chunks = append(chunks, string(cur))
+			cur = nil
+		}
 	}
-	r := []rune(s)
-	return string(r[:max-1]) + "…"
+	for _, line := range strings.Split(s, "\n") {
+		r := []rune(line)
+		for len(r) > max {
+			flush()
+			chunks = append(chunks, string(r[:max]))
+			r = r[max:]
+		}
+		switch {
+		case len(cur) == 0:
+			cur = r
+		case len(cur)+1+len(r) <= max:
+			cur = append(append(cur, '\n'), r...)
+		default:
+			flush()
+			cur = r
+		}
+	}
+	flush()
+	if len(chunks) == 0 {
+		chunks = []string{"（空）"}
+	}
+	return chunks
 }
 
 // goroutine は、処理の遅いコマンドが Gateway のイベントの処理を止めないように、各イベントを別の goroutine で動かす。

@@ -78,18 +78,15 @@ func TestFormat(t *testing.T) {
 		}
 	})
 
-	t.Run("truncated", func(t *testing.T) {
+	t.Run("not truncated", func(t *testing.T) {
 		var prs []PR
 		for i := range 100 {
-			prs = append(prs, PR{Repo: "kusshi94/ops", Number: i, Title: strings.Repeat("x", 50), Author: "a",
+			prs = append(prs, PR{Repo: "kusshi94/ops", Number: i, Title: "タイトル", Author: "a",
 				URL: "https://example.com", CreatedAt: now.Add(time.Duration(-i) * time.Hour)})
 		}
 		got := Format(prs, nil, "Review plz", now)
-		if len(got) > 2000 {
-			t.Errorf("len = %d", len(got))
-		}
-		if !strings.Contains(got, "ほか ") || !strings.HasSuffix(got, " 件") {
-			t.Errorf("no remainder line: %q", got[len(got)-40:])
+		if n := strings.Count(got, "\n- "); n != 100 {
+			t.Errorf("lines = %d", n)
 		}
 	})
 }
