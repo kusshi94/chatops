@@ -14,9 +14,6 @@ import (
 	"github.com/kusshi94/chatops/internal/command"
 )
 
-// maxContent は返事の本文の上限。Discord の上限 2000 文字に、末尾の「ほか N 件」の分の余裕を持たせる。
-const maxContent = 1900
-
 type PR struct {
 	Repo      string
 	Number    int
@@ -78,31 +75,24 @@ func hasLabel(labels []*github.Label, name string) bool {
 	return false
 }
 
-// Format は PR の一覧を返事の本文にする。古い PR から並べ、長すぎるときは「ほか N 件」で切る。
+// Format は PR の一覧を返事の本文にする。古い PR から並べる。
+// Discord の 1 通の上限を超える分は、internal/bot が行の切れ目で分けて送る。
 func Format(prs []PR, errs []error, label string, now time.Time) string {
 	sort.SliceStable(prs, func(i, j int) bool { return prs[i].CreatedAt.Before(prs[j].CreatedAt) })
 
 	var b strings.Builder
 	if len(prs) == 0 {
-		fmt.Fprintf(&b, "「%s」の付いた open な PR はありません。", escape(label))
+		fmt.Fprintf(&b, "「%s」の付いた open な PR はありません。\n", escape(label))
 	} else {
 		fmt.Fprintf(&b, "「%s」の付いた open な PR（%d 件）\n", escape(label), len(prs))
 	}
-
-	var tail strings.Builder
+	for _, pr := range prs {
+		b.WriteString(formatLine(pr, now))
+	}
 	for _, err := range errs {
-		fmt.Fprintf(&tail, "\n⚠️ 取得できませんでした：%s", escape(err.Error()))
+		fmt.Fprintf(&b, "⚠️ 取得できませんでした：%s\n", escape(err.Error()))
 	}
-
-	for i, pr := range prs {
-		line := formatLine(pr, now)
-		if b.Len()+len(line)+tail.Len() > maxContent {
-			fmt.Fprintf(&b, "ほか %d 件", len(prs)-i)
-			break
-		}
-		b.WriteString(line)
-	}
-	return strings.TrimRight(b.String(), "\n") + tail.String()
+	return strings.TrimRight(b.String(), "\n")
 }
 
 func formatLine(pr PR, now time.Time) string {
