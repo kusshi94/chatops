@@ -1,0 +1,10 @@
+# ko の既定の土台は cgr.dev/chainguard/static（non-root、シェル無し）
+builds:
+  - id: chatops
+    main: ./cmd/chatops
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w

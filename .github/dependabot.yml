@@ -1,0 +1,14 @@
+version: 2
+updates:
+  # action の更新では、actions.lock の該当する行も同じ PR で更新される
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      gomod:
+        patterns: ["*"]

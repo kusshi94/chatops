@@ -1,0 +1,42 @@
+name: image
+
+# main への push では main と sha-<commit> のタグ、v* のタグの push ではそのタグで、ghcr.io/kusshi94/chatops に push する
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+      # GITHUB_TOKEN で ghcr.io にログインし、KO_DOCKER_REPO を ghcr.io/kusshi94/chatops にする。
+      # KO_DOCKER_REPO を先に設定するとログインを飛ばすので、ここでは設定しない
+      - uses: ko-build/setup-ko@v0.10
+      - name: build and push
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = tag ]; then
+            tags="$REF_NAME"
+          else
+            tags="main,sha-${GITHUB_SHA::7}"
+          fi
+          ko build ./cmd/chatops --bare --platform=linux/amd64,linux/arm64 --tags="$tags" \
+            --image-label=org.opencontainers.image.source=https://github.com/${{ github.repository }}
