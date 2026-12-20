@@ -70,8 +70,8 @@ func TestFormat(t *testing.T) {
 		}
 		got := Format(prs, []error{errors.New("kusshi94/x: boom")}, "Review plz", now)
 		want := "「Review plz」の付いた open な PR（2 件）\n" +
-			"- kusshi94/nix#3 [fix \\*bold\\* @\u200beveryone](<https://example.com/3>)（b\\_c・2 日前・draft）\n" +
-			"- kusshi94/ops#9 [new](<https://example.com/9>)（a・今日）\n" +
+			"- [kusshi94/nix#3](<https://example.com/3>) fix \\*bold\\* @\u200beveryone（b\\_c・2 日前・draft）\n" +
+			"- [kusshi94/ops#9](<https://example.com/9>) new（a・今日）\n" +
 			"⚠️ 取得できませんでした：kusshi94/x: boom"
 		if got != want {
 			t.Errorf("got\n%s\nwant\n%s", got, want)
