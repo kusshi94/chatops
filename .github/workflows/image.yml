@@ -28,6 +28,7 @@ jobs:
       # GITHUB_TOKEN で ghcr.io にログインし、KO_DOCKER_REPO を ghcr.io/kusshi94/chatops にする。
       # KO_DOCKER_REPO を先に設定するとログインを飛ばすので、ここでは設定しない
       - uses: ko-build/setup-ko@v0.10
+      # SBOM は sha256-….sbom のタグで registry を散らかし、index への push が GHCR に拒否されることもあるので付けない
       - name: build and push
         env:
           REF_TYPE: ${{ github.ref_type }}
@@ -38,5 +39,5 @@ jobs:
           else
             tags="main,sha-${GITHUB_SHA::7}"
           fi
-          ko build ./cmd/chatops --bare --platform=linux/amd64,linux/arm64 --tags="$tags" \
+          ko build ./cmd/chatops --bare --sbom=none --platform=linux/amd64,linux/arm64 --tags="$tags" \
             --image-label=org.opencontainers.image.source=https://github.com/${{ github.repository }}
