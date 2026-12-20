@@ -102,9 +102,11 @@ func formatLine(pr PR, now time.Time) string {
 	if pr.Draft {
 		meta = append(meta, "draft")
 	}
+	// Discord はリンクの文字列の中ではエスケープの \ をそのまま表示するので、
+	// リンクは記号を含まない repo#number に付け、タイトルはリンクの外に出す。
 	// <URL> にすると、Discord がリンクのプレビューを出さない
-	return fmt.Sprintf("- %s#%d [%s](<%s>)（%s）\n",
-		pr.Repo, pr.Number, escape(pr.Title), pr.URL, strings.Join(meta, "・"))
+	return fmt.Sprintf("- [%s#%d](<%s>) %s（%s）\n",
+		pr.Repo, pr.Number, pr.URL, escape(pr.Title), strings.Join(meta, "・"))
 }
 
 func age(created, now time.Time) string {
