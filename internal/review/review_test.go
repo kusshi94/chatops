@@ -15,20 +15,18 @@ import (
 
 func TestList(t *testing.T) {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /repos/kusshi94/ops/issues", func(w http.ResponseWriter, r *http.Request) {
-		if got := r.URL.Query().Get("labels"); got != "Review plz" {
-			t.Errorf("labels = %q", got)
-		}
+	mux.HandleFunc("GET /repos/kusshi94/ops/pulls", func(w http.ResponseWriter, r *http.Request) {
 		if got := r.URL.Query().Get("state"); got != "open" {
 			t.Errorf("state = %q", got)
 		}
 		fmt.Fprint(w, `[
-			{"number": 1, "title": "an issue", "html_url": "https://github.com/kusshi94/ops/issues/1", "user": {"login": "a"}},
+			{"number": 1, "title": "no label", "html_url": "https://github.com/kusshi94/ops/pull/1", "user": {"login": "a"},
+			 "labels": [{"name": "enhancement"}]},
 			{"number": 2, "title": "a PR", "html_url": "https://github.com/kusshi94/ops/pull/2", "user": {"login": "b"},
-			 "draft": true, "created_at": "2026-12-01T00:00:00Z", "pull_request": {"url": "x"}}
+			 "draft": true, "created_at": "2026-12-01T00:00:00Z", "labels": [{"name": "bug"}, {"name": "review plz"}]}
 		]`)
 	})
-	mux.HandleFunc("GET /repos/kusshi94/nix/issues", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /repos/kusshi94/nix/pulls", func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"message": "Not Found"}`, http.StatusNotFound)
 	})
 	srv := httptest.NewServer(mux)

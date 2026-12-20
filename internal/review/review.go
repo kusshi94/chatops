@@ -29,35 +29,34 @@ type PR struct {
 
 // List は、repos（owner/repo）のそれぞれで label が付いた open な PR を集める。
 // 取れなかったリポジトリはエラーとして返し、取れた分の PR は返す。
-// Search API はインデックスが遅れることがあるので、リポジトリごとに Issues API を呼ぶ。
+// ラベルで絞れる Issues API は Issues の権限が要るので、Pull requests の権限だけで呼べる Pulls API で open な PR を全部取り、ラベルはここで絞る。
 func List(ctx context.Context, gh *github.Client, repos []string, label string) ([]PR, []error) {
 	var prs []PR
 	var errs []error
 	for _, full := range repos {
 		owner, repo, _ := strings.Cut(full, "/")
-		opts := &github.IssueListByRepoOptions{
+		opts := &github.PullRequestListOptions{
 			State:       "open",
-			Labels:      []string{label},
 			ListOptions: github.ListOptions{PerPage: 100},
 		}
 		for {
-			issues, resp, err := gh.Issues.ListByRepo(ctx, owner, repo, opts)
+			pulls, resp, err := gh.PullRequests.List(ctx, owner, repo, opts)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", full, err))
 				break
 			}
-			for _, is := range issues {
-				if is.PullRequestLinks == nil {
+			for _, p := range pulls {
+				if !hasLabel(p.Labels, label) {
 					continue
 				}
 				prs = append(prs, PR{
 					Repo:      full,
-					Number:    is.GetNumber(),
-					Title:     is.GetTitle(),
-					Author:    is.GetUser().GetLogin(),
-					URL:       is.GetHTMLURL(),
-					Draft:     is.GetDraft(),
-					CreatedAt: is.GetCreatedAt().Time,
+					Number:    p.GetNumber(),
+					Title:     p.GetTitle(),
+					Author:    p.GetUser().GetLogin(),
+					URL:       p.GetHTMLURL(),
+					Draft:     p.GetDraft(),
+					CreatedAt: p.GetCreatedAt().Time,
 				})
 			}
 			if resp.NextPage == 0 {
@@ -67,6 +66,16 @@ func List(ctx context.Context, gh *github.Client, repos []string, label string) 
 		}
 	}
 	return prs, errs
+}
+
+// hasLabel は、GitHub と同じく大文字と小文字を区別せずにラベルを探す。
+func hasLabel(labels []*github.Label, name string) bool {
+	for _, l := range labels {
+		if strings.EqualFold(l.GetName(), name) {
+			return true
+		}
+	}
+	return false
 }
 
 // Format は PR の一覧を返事の本文にする。古い PR から並べ、長すぎるときは「ほか N 件」で切る。
