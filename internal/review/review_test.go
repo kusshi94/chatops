@@ -15,18 +15,18 @@ import (
 
 func TestList(t *testing.T) {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /repos/kusshi94/ops/pulls", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /repos/octo/alpha/pulls", func(w http.ResponseWriter, r *http.Request) {
 		if got := r.URL.Query().Get("state"); got != "open" {
 			t.Errorf("state = %q", got)
 		}
 		fmt.Fprint(w, `[
-			{"number": 1, "title": "no label", "html_url": "https://github.com/kusshi94/ops/pull/1", "user": {"login": "a"},
+			{"number": 1, "title": "no label", "html_url": "https://github.com/octo/alpha/pull/1", "user": {"login": "a"},
 			 "labels": [{"name": "enhancement"}]},
-			{"number": 2, "title": "a PR", "html_url": "https://github.com/kusshi94/ops/pull/2", "user": {"login": "b"},
+			{"number": 2, "title": "a PR", "html_url": "https://github.com/octo/alpha/pull/2", "user": {"login": "b"},
 			 "draft": true, "created_at": "2026-12-01T00:00:00Z", "labels": [{"name": "bug"}, {"name": "review plz"}]}
 		]`)
 	})
-	mux.HandleFunc("GET /repos/kusshi94/nix/pulls", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /repos/octo/beta/pulls", func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"message": "Not Found"}`, http.StatusNotFound)
 	})
 	srv := httptest.NewServer(mux)
@@ -38,16 +38,16 @@ func TestList(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	prs, errs := List(context.Background(), gh, []string{"kusshi94/ops", "kusshi94/nix"}, "Review plz")
+	prs, errs := List(context.Background(), gh, []string{"octo/alpha", "octo/beta"}, "Review plz")
 	if len(prs) != 1 {
 		t.Fatalf("prs = %+v", prs)
 	}
-	want := PR{Repo: "kusshi94/ops", Number: 2, Title: "a PR", Author: "b", URL: "https://github.com/kusshi94/ops/pull/2",
+	want := PR{Repo: "octo/alpha", Number: 2, Title: "a PR", Author: "b", URL: "https://github.com/octo/alpha/pull/2",
 		Draft: true, CreatedAt: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}
 	if prs[0] != want {
 		t.Errorf("pr = %+v, want %+v", prs[0], want)
 	}
-	if len(errs) != 1 || !strings.HasPrefix(errs[0].Error(), "kusshi94/nix: ") {
+	if len(errs) != 1 || !strings.HasPrefix(errs[0].Error(), "octo/beta: ") {
 		t.Errorf("errs = %v", errs)
 	}
 }
@@ -64,14 +64,14 @@ func TestFormat(t *testing.T) {
 
 	t.Run("sorted and escaped", func(t *testing.T) {
 		prs := []PR{
-			{Repo: "kusshi94/ops", Number: 9, Title: "new", Author: "a", URL: "https://example.com/9", CreatedAt: now},
-			{Repo: "kusshi94/nix", Number: 3, Title: "fix *bold* @everyone", Author: "b_c", URL: "https://example.com/3",
+			{Repo: "octo/alpha", Number: 9, Title: "new", Author: "a", URL: "https://example.com/9", CreatedAt: now},
+			{Repo: "octo/beta", Number: 3, Title: "fix *bold* @everyone", Author: "b_c", URL: "https://example.com/3",
 				Draft: true, CreatedAt: now.Add(-50 * time.Hour)},
 		}
 		got := Format(prs, []error{errors.New("kusshi94/x: boom")}, "Review plz", now)
 		want := "「Review plz」の付いた open な PR（2 件）\n" +
-			"- [kusshi94/nix#3](<https://example.com/3>) fix \\*bold\\* @\u200beveryone（b\\_c・2 日前・draft）\n" +
-			"- [kusshi94/ops#9](<https://example.com/9>) new（a・今日）\n" +
+			"- [octo/beta#3](<https://example.com/3>) fix \\*bold\\* @\u200beveryone（b\\_c・2 日前・draft）\n" +
+			"- [octo/alpha#9](<https://example.com/9>) new（a・今日）\n" +
 			"⚠️ 取得できませんでした：kusshi94/x: boom"
 		if got != want {
 			t.Errorf("got\n%s\nwant\n%s", got, want)
@@ -81,7 +81,7 @@ func TestFormat(t *testing.T) {
 	t.Run("not truncated", func(t *testing.T) {
 		var prs []PR
 		for i := range 100 {
-			prs = append(prs, PR{Repo: "kusshi94/ops", Number: i, Title: "タイトル", Author: "a",
+			prs = append(prs, PR{Repo: "octo/alpha", Number: i, Title: "タイトル", Author: "a",
 				URL: "https://example.com", CreatedAt: now.Add(time.Duration(-i) * time.Hour)})
 		}
 		got := Format(prs, nil, "Review plz", now)

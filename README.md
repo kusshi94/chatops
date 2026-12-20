@@ -51,5 +51,5 @@ action を変えたら、`gh actions-lock` で `.github/workflows/actions.lock` 
 
 ## デプロイ
 
-[kusshi94/ops](https://github.com/kusshi94/ops) の `k8s/chatops/` で、ArgoCD が動かす。
+Kubernetes で動かす。
 Gateway の bot を 2 つ動かすと二重に返事をするので、`replicas: 1` と `strategy: Recreate` にする。
