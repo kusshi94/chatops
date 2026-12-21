@@ -5,6 +5,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/disgoorg/disgo/discord"
+
 	"github.com/kusshi94/chatops/internal/command"
 )
 
@@ -54,5 +56,54 @@ func TestSplit(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestOptions(t *testing.T) {
+	opts, err := options([]command.Option{
+		{Name: "repo", Description: "d", Type: command.OptionString, Choices: []string{"octo/alpha"}},
+		{Name: "limit", Description: "d", Type: command.OptionInt, MinValue: 1, MaxValue: 25},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, ok := opts[0].(discord.ApplicationCommandOptionString)
+	if !ok || len(s.Choices) != 1 || s.Choices[0].Value != "octo/alpha" {
+		t.Errorf("opts[0] = %+v", opts[0])
+	}
+	i, ok := opts[1].(discord.ApplicationCommandOptionInt)
+	if !ok || i.MinValue == nil || *i.MinValue != 1 || i.MaxValue == nil || *i.MaxValue != 25 {
+		t.Errorf("opts[1] = %+v", opts[1])
+	}
+
+	many := make([]string, maxChoices+1)
+	if _, err := options([]command.Option{{Name: "repo", Type: command.OptionString, Choices: many}}); err == nil {
+		t.Error("no error for too many choices")
+	}
+}
+
+type fakeData struct {
+	strs map[string]string
+	ints map[string]int
+}
+
+func (d fakeData) OptString(name string) (string, bool) { v, ok := d.strs[name]; return v, ok }
+func (d fakeData) OptInt(name string) (int, bool)       { v, ok := d.ints[name]; return v, ok }
+
+func TestValues(t *testing.T) {
+	opts := []command.Option{
+		{Name: "repo", Type: command.OptionString},
+		{Name: "state", Type: command.OptionString},
+		{Name: "limit", Type: command.OptionInt},
+	}
+	strs, ints := values(opts, fakeData{
+		strs: map[string]string{"repo": "octo/alpha", "unknown": "x"},
+		ints: map[string]int{"limit": 3},
+	})
+	if len(strs) != 1 || strs["repo"] != "octo/alpha" {
+		t.Errorf("strs = %v", strs)
+	}
+	if len(ints) != 1 || ints["limit"] != 3 {
+		t.Errorf("ints = %v", ints)
 	}
 }

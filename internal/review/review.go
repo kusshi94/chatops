@@ -12,6 +12,7 @@ import (
 	"github.com/google/go-github/v93/github"
 
 	"github.com/kusshi94/chatops/internal/command"
+	"github.com/kusshi94/chatops/internal/format"
 )
 
 type PR struct {
@@ -82,23 +83,23 @@ func Format(prs []PR, errs []error, label string, now time.Time) string {
 
 	var b strings.Builder
 	if len(prs) == 0 {
-		fmt.Fprintf(&b, "「%s」の付いた open な PR はありません。\n", escape(label))
+		fmt.Fprintf(&b, "「%s」の付いた open な PR はありません。\n", format.Escape(label))
 	} else {
-		fmt.Fprintf(&b, "「%s」の付いた open な PR（%d 件）\n", escape(label), len(prs))
+		fmt.Fprintf(&b, "「%s」の付いた open な PR（%d 件）\n", format.Escape(label), len(prs))
 	}
 	for _, pr := range prs {
 		b.WriteString(formatLine(pr, now))
 	}
 	for _, err := range errs {
-		fmt.Fprintf(&b, "⚠️ 取得できませんでした：%s\n", escape(err.Error()))
+		fmt.Fprintf(&b, "⚠️ 取得できませんでした：%s\n", format.Escape(err.Error()))
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
 
 func formatLine(pr PR, now time.Time) string {
 	var meta []string
-	meta = append(meta, escape(pr.Author))
-	meta = append(meta, age(pr.CreatedAt, now))
+	meta = append(meta, format.Escape(pr.Author))
+	meta = append(meta, format.Age(pr.CreatedAt, now))
 	if pr.Draft {
 		meta = append(meta, "draft")
 	}
@@ -106,24 +107,8 @@ func formatLine(pr PR, now time.Time) string {
 	// リンクは記号を含まない repo#number に付け、タイトルはリンクの外に出す。
 	// <URL> にすると、Discord がリンクのプレビューを出さない
 	return fmt.Sprintf("- [%s#%d](<%s>) %s（%s）\n",
-		pr.Repo, pr.Number, pr.URL, escape(pr.Title), strings.Join(meta, "・"))
+		pr.Repo, pr.Number, pr.URL, format.Escape(pr.Title), strings.Join(meta, "・"))
 }
-
-func age(created, now time.Time) string {
-	days := int(now.Sub(created).Hours() / 24)
-	if days <= 0 {
-		return "今日"
-	}
-	return fmt.Sprintf("%d 日前", days)
-}
-
-var mdEscaper = strings.NewReplacer(
-	`\`, `\\`, `*`, `\*`, `_`, `\_`, `~`, `\~`, "`", "\\`",
-	`|`, `\|`, `[`, `\[`, `]`, `\]`, `<`, `\<`, `>`, `\>`, `@`, "@\u200b",
-)
-
-// escape は、GitHub から来た文字列が Discord の markdown やメンションとして解釈されないようにする。
-func escape(s string) string { return mdEscaper.Replace(s) }
 
 // New は /review コマンドを作る。
 func New(gh *github.Client, repos []string, label string, logger *slog.Logger) command.Command {
