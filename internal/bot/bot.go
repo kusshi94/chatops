@@ -48,9 +48,14 @@ func New(cfg Config, commands []command.Command, logger *slog.Logger) (*Bot, err
 	r := handler.New()
 	var defs []discord.ApplicationCommandCreate
 	for _, c := range commands {
+		opts, err := options(c.Options)
+		if err != nil {
+			return nil, fmt.Errorf("/%s: %w", c.Name, err)
+		}
 		defs = append(defs, discord.SlashCommandCreate{
 			Name:        c.Name,
 			Description: c.Description,
+			Options:     opts,
 		})
 		r.Command("/"+c.Name, handle(c, logger))
 	}
@@ -103,6 +108,7 @@ func handle(c command.Command, logger *slog.Logger) handler.CommandHandler {
 		ctx, cancel := context.WithTimeout(context.Background(), commandTimeout)
 		defer cancel()
 		inv := invocation(e)
+		inv.Strings, inv.Ints = values(c.Options, e.SlashCommandInteractionData())
 		log := logger.With(slog.String("command", c.Name), slog.String("user_id", inv.UserID), slog.String("channel_id", inv.ChannelID))
 		log.InfoContext(ctx, "command received")
 
@@ -143,6 +149,63 @@ func invocation(e interface {
 		inv.ChannelID = ch.ID().String()
 	}
 	return inv
+}
+
+// maxChoices は、1 つの引数に付けられる選択肢の数の上限（Discord の決まり）。
+const maxChoices = 25
+
+// options は command.Option を Discord の引数の定義にする。
+func options(opts []command.Option) ([]discord.ApplicationCommandOption, error) {
+	var out []discord.ApplicationCommandOption
+	for _, o := range opts {
+		switch o.Type {
+		case command.OptionString:
+			if len(o.Choices) > maxChoices {
+				return nil, fmt.Errorf("option %s has %d choices, more than %d", o.Name, len(o.Choices), maxChoices)
+			}
+			var choices []discord.ApplicationCommandOptionChoiceString
+			for _, ch := range o.Choices {
+				choices = append(choices, discord.ApplicationCommandOptionChoiceString{Name: ch, Value: ch})
+			}
+			out = append(out, discord.ApplicationCommandOptionString{
+				Name: o.Name, Description: o.Description, Required: o.Required, Choices: choices,
+			})
+		case command.OptionInt:
+			opt := discord.ApplicationCommandOptionInt{Name: o.Name, Description: o.Description, Required: o.Required}
+			if o.MinValue != 0 {
+				opt.MinValue = &o.MinValue
+			}
+			if o.MaxValue != 0 {
+				opt.MaxValue = &o.MaxValue
+			}
+			out = append(out, opt)
+		default:
+			return nil, fmt.Errorf("option %s has an unknown type %d", o.Name, o.Type)
+		}
+	}
+	return out, nil
+}
+
+// values は、定義した引数のうち指定されたものの値を取り出す。
+func values(opts []command.Option, data interface {
+	OptString(name string) (string, bool)
+	OptInt(name string) (int, bool)
+}) (map[string]string, map[string]int) {
+	strs := map[string]string{}
+	ints := map[string]int{}
+	for _, o := range opts {
+		switch o.Type {
+		case command.OptionString:
+			if v, ok := data.OptString(o.Name); ok {
+				strs[o.Name] = v
+			}
+		case command.OptionInt:
+			if v, ok := data.OptInt(o.Name); ok {
+				ints[o.Name] = v
+			}
+		}
+	}
+	return strs, ints
 }
 
 // split は s を max 文字以下に分ける。なるべく行の切れ目で分け、1 行が max を超えるときだけ行の途中で切る。
