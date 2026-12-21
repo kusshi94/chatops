@@ -23,7 +23,7 @@ type Config struct {
 	// GitHubPrivateKeyFile は、GitHub App の秘密鍵（PEM）のファイルのパス。
 	GitHubPrivateKeyFile string
 
-	// ReviewRepos は、/review で見るリポジトリ（owner/repo）。
+	// ReviewRepos は、/review、/pr、/issue で見るリポジトリ（owner/repo）。
 	ReviewRepos []string
 	ReviewLabel string
 }

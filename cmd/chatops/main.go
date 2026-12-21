@@ -15,6 +15,7 @@ import (
 	"github.com/kusshi94/chatops/internal/bot"
 	"github.com/kusshi94/chatops/internal/command"
 	"github.com/kusshi94/chatops/internal/config"
+	"github.com/kusshi94/chatops/internal/listing"
 	"github.com/kusshi94/chatops/internal/review"
 )
 
@@ -45,6 +46,8 @@ func run(logger *slog.Logger) error {
 	// コマンドを足すときは、ここに並べる
 	commands := []command.Command{
 		review.New(gh, cfg.ReviewRepos, cfg.ReviewLabel, logger),
+		listing.NewPR(gh, cfg.ReviewRepos, logger),
+		listing.NewIssue(gh, cfg.ReviewRepos, logger),
 	}
 
 	b, err := bot.New(bot.Config{
